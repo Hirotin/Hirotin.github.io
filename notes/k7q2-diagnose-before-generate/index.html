@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+  <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="referrer" content="no-referrer">
+  <title>Diagnose Before You Generate</title>
+  <meta name="author" content="Hiroki Nishizawa">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #ffffff; --fg: #1d1d1f; --muted: #6b6b72; --line: #e6e6ea;
+      --accent: #8c1d2b; --card: #fafafb;
+      --c-unif: #a9a9b2; --c-ours: #8c1d2b; --c-group: #d9a441;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121214; --fg: #ececf0; --muted: #9a9aa3; --line: #2a2a30;
+        --accent: #e0707e; --card: #1a1a1e;
+        --c-unif: #6d6d76; --c-ours: #e0707e; --c-group: #c9973a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg);
+      font: 17px/1.7 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    article { max-width: 720px; margin: 0 auto; padding: 56px 20px 80px; }
+    .kicker { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
+    h1 { font-size: clamp(28px, 5vw, 38px); line-height: 1.18; letter-spacing: -.015em; margin: 0 0 12px; }
+    .sub { font-size: 19px; color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
+    .byline { font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 32px; }
+    .byline a { color: var(--fg); font-weight: 600; }
+    h2 { font-size: 23px; letter-spacing: -.01em; margin: 44px 0 12px; }
+    p { margin: 0 0 16px; }
+    .tldr { background: var(--card); border-left: 3px solid var(--accent); border-radius: 4px; padding: 14px 18px; margin: 0 0 28px; }
+    .tldr p:last-child { margin: 0; }
+    .note { font-size: 14px; color: var(--muted); }
+    ol, ul { padding-left: 22px; margin: 0 0 16px; }
+    li { margin-bottom: 6px; }
+    .eq { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; margin: 0 0 16px;
+      font-family: "STIX Two Math", "Cambria Math", "Times New Roman", serif; font-size: 19px; text-align: center; overflow-x: auto; }
+    .eq i, p i.m { font-family: "STIX Two Math", "Cambria Math", "Times New Roman", serif; }
+    figure { margin: 28px 0; }
+    figure.teaser { margin: 0 0 32px; }
+    figure.teaser img { width: 100%; height: auto; border-radius: 8px; display: block; }
+    figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+    svg text { fill: var(--fg); font-family: "Inter", system-ui, sans-serif; }
+    svg .muted { fill: var(--muted); }
+    svg .axis { stroke: var(--line); }
+    .tablewrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { font-weight: 600; border-bottom: 1.5px solid var(--fg); }
+    td.best { font-weight: 700; }
+    .pull { font-size: 21px; line-height: 1.45; font-weight: 600; letter-spacing: -.01em; margin: 32px 0; padding-left: 18px; border-left: 3px solid var(--accent); }
+    footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  </style>
+</head>
+<body>
+<article>
+  <p class="kicker">Research note · Work in progress</p>
+  <h1>Diagnose Before You Generate</h1>
+  <p class="sub">Simulation data for VLA policies is cheap to make and expensive to make well. Asking the policy where it fails first lets 100 generated episodes beat 500 uniform ones at the same total compute.</p>
+  <div class="byline"><a href="https://hirotin.github.io/">Hiroki Nishizawa</a> · December 2026</div>
+
+  <figure class="teaser">
+    <img src="teaser.jpg" alt="Overview: a coding agent generates pots and placements, the base policy is diagnosed to find where it fails, and new data are sampled with peaks at those failures." width="1600" height="760">
+    <figcaption>Overview. (1) A coding agent generates pots and placements. (2) The base policy is rolled out to find where it fails. (3) New training data are sampled with peaks at those failures.</figcaption>
+  </figure>
+
+  <div class="tldr">
+    <p><strong>TL;DR.</strong> Coding-agent pipelines can now write shape generators and adapt demonstrations to new objects, so the bottleneck has moved from <em>how</em> to generate robot data to <em>what</em> to generate. I diagnose a fine-tuned π<sub>0.5</sub> policy in simulation one factor at a time and turn its failures into a sampling distribution: half uniform coverage, half peaks where it breaks. On a bimanual pot-on-cooktop task, 100 such episodes (plus the diagnosis) reach <strong>76.1%</strong> on unseen pots, against <strong>69.7%</strong> for 500 uniform episodes at equal GPU hours. Putting the whole budget on the weakest factor does the opposite: it loses 23 to 44 points.</p>
+  </div>
+
+  <h2>Uniform generation pays for what the policy already knows</h2>
+  <p>A general-purpose vision-language-action policy has to work on objects, placements and appearances it has never seen. Synthetic simulation data is one of the most scalable ways to get there, and pipelines driven by coding agents are especially attractive. In <a href="https://arxiv.org/abs/2611.41502">SimScale</a>, for example, agents write category-level shape generators and turn a single teleoperated demonstration into trajectories adapted to each new shape.</p>
+  <p>But every generated shape and trajectory still has to be validated, simulated and trained on. Under uniform sampling, much of that compute goes to scenarios the policy can already solve. The pipeline decides how to make data well; nothing decides which data is worth making.</p>
+  <p>There is a useful asymmetry here. In my setup, evaluating the policy in simulation costs about one fifth as much per episode as generating a new demonstration. So it is cheap to ask the policy what it cannot do before spending compute on new data.</p>
+
+  <h2>The recipe</h2>
+  <ol>
+    <li><strong>Diagnose one factor at a time.</strong> Starting from the condition the base policy was trained on, I change a single axis (a shape attribute of the pot, its placement, or its appearance) and reuse the same initial poses. Each level ℓ of axis <i class="m">k</i> gives a paired drop in success, Δ<sub><i class="m">k</i>,ℓ</sub> = <i class="m">s</i><sub>base</sub> − <i class="m">s</i><sub><i class="m">k</i>,ℓ</sub>.</li>
+    <li><strong>Shrink the noise.</strong> Empirical-Bayes shrinkage pulls noisy levels toward their axis mean, so a single unlucky level does not dominate.</li>
+    <li><strong>Add peaks to a uniform floor.</strong> Each axis gets a mixture of uniform sampling and a bump at its largest diagnosed drops:</li>
+  </ol>
+  <div class="eq"><i>p<sub>k</sub></i>(<i>v</i>) = (1 − λ) <i>u<sub>k</sub></i>(<i>v</i>) + λ <i>g<sub>k</sub></i>(<i>v</i>),&nbsp;&nbsp;&nbsp; <i>g<sub>k</sub></i>(<i>v</i>) ∝ <i>q</i><sub>0</sub> + max(Δ̂<sub><i>k</i></sub>(<i>v</i>), 0)</div>
+  <p>with λ = 0.5. Every episode still varies every axis; only the density changes. Because generated shape attributes are coupled by geometry, I reweight a large pool of agent-generated pots with iterative proportional fitting so that each marginal matches its target, and draw placements within each pot's feasible range.</p>
+  <p>The coding agent and its generators stay exactly as they were. The only thing that changes is which parameters they are asked for.</p>
+
+  <h2>What the diagnosis found</h2>
+  <p>The task is putting a pot on a cooktop with a simulated bimanual robot. The base policy, π<sub>0.5</sub> fine-tuned on one pot with 50 placements, succeeds 98% of the time on its own pot. The diagnosis covered placement, seven shape axes (through 23 proxy pots), texture and material: 12,366 episodes in total.</p>
+
+  <figure>
+    <svg viewBox="0 0 680 250" role="img" aria-label="Success rate of the base policy under single-factor perturbations">
+      <g font-size="13">
+        <text x="200" y="30" text-anchor="end">Base condition</text>
+        <rect x="210" y="17" width="392" height="18" fill="var(--c-unif)"/><text x="610" y="31">98%</text>
+        <text x="200" y="60" text-anchor="end">Appearance (materials)</text>
+        <rect x="210" y="47" width="384" height="18" fill="var(--c-unif)"/><text x="602" y="61">96%</text>
+        <text x="200" y="90" text-anchor="end">Cooktop pose</text>
+        <rect x="210" y="77" width="364" height="18" fill="var(--c-unif)"/><text x="582" y="91">≥91%</text>
+        <text x="200" y="120" text-anchor="end">Pot x +9.7 cm</text>
+        <rect x="210" y="107" width="300" height="18" fill="var(--c-unif)"/><text x="518" y="121">75%</text>
+        <text x="200" y="150" text-anchor="end">Pot yaw −37.5°</text>
+        <rect x="210" y="137" width="288" height="18" fill="var(--c-unif)"/><text x="506" y="151">72%</text>
+        <text x="200" y="180" text-anchor="end">Pot shape (23 pots, mean)</text>
+        <rect x="210" y="167" width="292" height="18" fill="var(--c-ours)"/><text x="510" y="181">73%</text>
+        <text x="200" y="210" text-anchor="end">Handle +6.8 cm</text>
+        <rect x="210" y="197" width="36" height="18" fill="var(--c-ours)"/><text x="254" y="211">9%</text>
+        <text x="200" y="240" text-anchor="end">Handle +9 to +10 cm</text>
+        <rect x="210" y="227" width="2" height="18" fill="var(--c-ours)"/><text x="220" y="241">0%</text>
+      </g>
+    </svg>
+    <figcaption>Success of the base policy when one factor is changed at a time. Appearance barely matters, placement matters only at the edge of the range, and pot shape (in particular handle height) is where success collapses.</figcaption>
+  </figure>
+
+  <p>Shape dominates. Success falls with the difference in handle height from the training pot (Spearman ρ = −0.62) and reaches 0% for handles 9 to 10 cm higher. Body height moves with it (ρ = −0.61), so the two cannot be fully separated. Placement only hurts near the edge of the generation range, and appearance barely matters. Changing everything at once lowers success 7.9 points more than the single-factor drops would predict, so the factors interact.</p>
+  <p>The distribution itself only needs the base, shape and pot-pose levels. Recomputing it from those alone takes 11.0 GPU hours instead of 24.5 and gives almost the same distribution (total-variation distance 0.014). An adaptive early-stopping version gets there in about 5.9 GPU hours.</p>
+
+  <h2>Results at equal compute</h2>
+  <p>I compare three ways to build fine-tuning data from the same generators, each fine-tuned from the same base policy with the same 2,500 training steps:</p>
+  <ul>
+    <li><strong>Uniform</strong>: every generation parameter is sampled uniformly over its range.</li>
+    <li><strong>Ours</strong>: the per-axis distribution above.</li>
+    <li><strong>Concentrated</strong>: the budget is split across factor groups in proportion to their mean drop (84% shape), varying one group per episode.</li>
+  </ul>
+  <p>Ours with 100 episodes costs 8.7 H200 GPU hours to generate and train, or 19.7 including the 11-hour diagnosis. That is the same as Uniform with 500 episodes. The main test set has 40 new pots drawn from the shape generator, at least 5.3 mm (Chamfer distance) from every training pot, with placement and appearance randomized.</p>
+
+  <figure>
+    <svg viewBox="0 0 680 270" role="img" aria-label="Success on 40 unseen generated pots">
+      <g font-size="13">
+        <line class="axis" x1="60" y1="220" x2="660" y2="220" stroke-width="1"/>
+        <line class="axis" x1="60" y1="140" x2="660" y2="140" stroke-dasharray="3 4"/>
+        <line class="axis" x1="60" y1="60" x2="660" y2="60" stroke-dasharray="3 4"/>
+        <text class="muted" x="52" y="224" text-anchor="end">0</text>
+        <text class="muted" x="52" y="144" text-anchor="end">40</text>
+        <text class="muted" x="52" y="64" text-anchor="end">80</text>
+
+        <rect x="95" y="99" width="90" height="121" fill="var(--c-unif)"/>
+        <text x="140" y="91" text-anchor="middle" font-weight="600">60.5</text>
+        <text x="140" y="240" text-anchor="middle">Uniform</text><text class="muted" x="140" y="257" text-anchor="middle">100 ep.</text>
+
+        <rect x="235" y="81" width="90" height="139" fill="var(--c-unif)"/>
+        <text x="280" y="73" text-anchor="middle" font-weight="600">69.7</text>
+        <text x="280" y="240" text-anchor="middle">Uniform</text><text class="muted" x="280" y="257" text-anchor="middle">500 ep.</text>
+
+        <rect x="375" y="127" width="90" height="93" fill="var(--c-group)"/>
+        <text x="420" y="119" text-anchor="middle" font-weight="600">46.7</text>
+        <text x="420" y="240" text-anchor="middle">Concentrated</text><text class="muted" x="420" y="257" text-anchor="middle">500 ep.</text>
+
+        <rect x="515" y="68" width="90" height="152" fill="var(--c-ours)"/>
+        <text x="560" y="60" text-anchor="middle" font-weight="700">76.1</text>
+        <text x="560" y="240" text-anchor="middle" font-weight="600">Ours</text><text class="muted" x="560" y="257" text-anchor="middle">100 ep.</text>
+
+        <text class="muted" x="60" y="22">Success rate (%) on 40 unseen generated pots</text>
+      </g>
+    </svg>
+    <figcaption>Ours-100 and Uniform-500 cost the same 19.7 GPU hours once the diagnosis is charged to Ours. Ours-100 and Uniform-100 use the same pots, per-pot counts and generation procedure, and differ only in the sampling distribution.</figcaption>
+  </figure>
+
+  <div class="tablewrap">
+  <table>
+    <thead>
+      <tr><th>Test set</th><th>Pots</th><th>Unif-100</th><th>Unif-500</th><th>Conc.-500</th><th>Ours-100</th><th>Ours − Unif-500</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Unseen generated pots</td><td>40</td><td>60.5</td><td>69.7</td><td>46.7</td><td class="best">76.1</td><td>+6.4 [1.8, 11.1]</td></tr>
+      <tr><td>Held-out pots, handle ≥ 4 cm off</td><td>28</td><td>81.8</td><td>74.8</td><td>30.6</td><td class="best">85.4</td><td>+10.6 [1.1, 20.1]</td></tr>
+      <tr><td>Held-out pots (all)</td><td>36</td><td>83.5</td><td>77.7</td><td>39.5</td><td class="best">85.6</td><td>+7.9 [0.2, 15.5]</td></tr>
+      <tr><td>Held-out pots, everything varied</td><td>31</td><td>78.0</td><td class="best">86.1</td><td>41.9</td><td>85.0</td><td>−1.1 [−13.6, 11.4]</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Success (%). Brackets: pot-paired 95% t-intervals, which do not include variance across training seeds. Held-out pots are derived from real pots and were never used for training.</p>
+
+  <p>Three things stand out.</p>
+  <p><strong>The distribution matters, not just the size.</strong> At the same 100 episodes, Ours beats Uniform by 15.6 points on generated pots (95% CI [9.5, 21.8]). On the held-out real-derived pots the picture is murkier: Uniform-100 itself beats Uniform-500 there, so part of that gain may come from training 100 episodes for 2,500 steps.</p>
+  <p><strong>It adds without forgetting.</strong> Looking at identical test episodes, Ours-100 solves 88 to 90% of the episodes Uniform-500 solves, while Uniform-500 solves only 81 to 85% of what Ours-100 solves.</p>
+  <p><strong>Concentrating hurts badly.</strong> The concentrated allocation, which I had written down before seeing any results, lands 23 to 44 points below Uniform-500. It had no pots with lower handles and little appearance randomization, and those held-out cases turned out to be hard too.</p>
+
+  <p class="pull">Single-factor failures tell you where to add data, not what you can safely remove.</p>
+
+  <p>A one-factor diagnosis says where the policy breaks. It does not say that everything else can be dropped: factors interact, and factors that were never diagnosed were never measured at all. Keeping half of every axis uniform is what lets the peaks help without opening new holes.</p>
+
+  <h2>What this does not show yet</h2>
+  <p>These are early results, and I want to be explicit about how far they go:</p>
+  <ul>
+    <li>One task, one shape family, one policy, one training seed, and simulation only.</li>
+    <li>Apart from the concentrated baseline, the comparisons are exploratory. They are not corrected for multiple comparisons.</li>
+    <li>The Ours-100 distribution was computed from the full 24.5-hour diagnosis. Whether the cheaper 11-hour version trains an equally good policy is still untested, so 11.0 GPU hours is a lower bound on the diagnosis cost, chosen after the fact.</li>
+    <li>On held-out pots where placement, material and lighting all change together, I see no clear difference.</li>
+  </ul>
+
+  <h2>Where this is going</h2>
+  <p>The next steps follow directly from those gaps: success-versus-compute curves at several data sizes and seeds, an ablation of the uniform floor, other tasks and object categories, and allocating data across tasks for multi-task policies by diagnosing each task. Diagnosis cost matters as much as accuracy once this runs in repeated rounds, so I am also looking at much cheaper diagnoses: fewer repetitions with more contexts, information-driven branching instead of a fixed grid, and adversarial search compared with one-factor sweeps. Finally, the result has to hold on a real robot with unseen real pots and on VLAs with other architectures.</p>
+
+  <h2>Related work</h2>
+  <p class="note">This builds on agentic simulation pipelines such as <a href="https://arxiv.org/abs/2611.41502">SimScale</a> and <a href="https://arxiv.org/abs/2612.06252">agentic data curation</a>, and on the π<sub>0.5</sub> VLA. The closest work on choosing what to simulate is <a href="https://arxiv.org/abs/2610.19479">active generative simulation</a>, which meta-learns a data rater with a proxy policy and real demonstrations. Here the signal is a diagnosis of the target policy itself, with no real data or proxy, applied to procedurally generated object shapes. Other related lines include MimicGen, GenSim, AdaDemo, RoboMD, active and automatic domain randomization, and work on decomposing the generalization gap of visual imitation policies.</p>
+
+  <footer>
+    Research note by <a href="https://hirotin.github.io/">Hiroki Nishizawa</a>, December 2026. Results are preliminary and may change.
+  </footer>
+</article>
+</body>
+</html>
